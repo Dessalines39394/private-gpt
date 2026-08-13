@@ -21,6 +21,7 @@ from private_gpt.components.engines.chat.models.execution_hooks import (
 )
 from private_gpt.components.engines.chat.utils.tool_utils import execute_tool_call
 from private_gpt.events.models import (
+    Event,
     ResultContentBlockType,
     TextBlock,
     from_tool_output,
@@ -64,6 +65,7 @@ class ToolExecutionResponse(BaseModel):
     result_content: list[ResultContentBlockType] = Field(default_factory=list)
     is_error: bool = False
     tool_message: ChatMessage
+    internal_events: list[Event] = Field(default_factory=list)
 
 
 class ToolExecutionInterceptorContext(BaseModel):
@@ -125,7 +127,7 @@ class ToolExecutor:
         for interceptor in self._interceptors:
             await interceptor.intercept(before_context)
 
-        result, tool_message = await execute_tool_call(
+        result, tool_message, internal_events = await execute_tool_call(
             tool=tool,
             tool_name=request.tool_name,
             tool_id=request.tool_id,
@@ -142,6 +144,7 @@ class ToolExecutor:
             ),
             is_error=result.tool_output.is_error,
             tool_message=tool_message,
+            internal_events=internal_events,
         )
 
         after_context = ToolExecutionInterceptorContext(
